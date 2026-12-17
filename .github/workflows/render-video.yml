@@ -1,0 +1,61 @@
+name: Render video
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "Unique ID for this video (for example the sheet row number)"
+        required: true
+      not_that:
+        description: "The weak phrase"
+        required: true
+      say_this:
+        description: "The better phrase"
+        required: true
+      tip:
+        description: "One short sentence explaining why it works"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Render video
+        env:
+          NOT_THAT: ${{ inputs.not_that }}
+          SAY_THIS: ${{ inputs.say_this }}
+          TIP: ${{ inputs.tip }}
+        run: python render_video.py
+
+      - name: Publish video as a release file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          TAG="video-${VIDEO_ID}"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/video.mp4 out/preview.png --title "$TAG" --notes "Rendered video"
+          echo "VIDEO_URL=https://github.com/${{ github.repository }}/releases/download/${TAG}/video.mp4" >> "$GITHUB_ENV"
+
+      - name: Tell n8n the video is ready (optional)
+        if: ${{ env.N8N_WEBHOOK_URL != '' }}
+        env:
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          jq -n --arg id "$VIDEO_ID" --arg url "$VIDEO_URL" '{video_id: $id, video_url: $url}' \
+            | curl -fsS -X POST "$N8N_WEBHOOK_URL" -H "Content-Type: application/json" -d @-
