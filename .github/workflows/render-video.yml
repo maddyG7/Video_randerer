@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
 
-            - name: Install Pillow and FFmpeg
+      - name: Install Pillow and FFmpeg
         run: |
           pip install pillow
           sudo apt-get update
