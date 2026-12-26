@@ -6,6 +6,10 @@ on:
       video_id:
         description: "Unique ID for this video (for example the sheet row number)"
         required: true
+      idea:
+        description: "Headline shown at the top (for example: How to say no politely)"
+        required: false
+        default: "Say this, not that"
       not_that:
         description: "The weak phrase"
         required: true
@@ -40,6 +44,7 @@ jobs:
 
       - name: Render video
         env:
+          IDEA: ${{ inputs.idea }}
           NOT_THAT: ${{ inputs.not_that }}
           SAY_THIS: ${{ inputs.say_this }}
           TIP: ${{ inputs.tip }}
